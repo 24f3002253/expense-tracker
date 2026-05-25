@@ -89,7 +89,7 @@
 
 <div class="container">
 
-  <div class="summary">
+<div class="summary">
     <div>
       <h2>Total Spent</h2>
       <div class="total" id="total">₹0.00</div>
@@ -98,6 +98,19 @@
       <h2>Entries</h2>
       <div class="total" id="count" style="font-size:28px">0</div>
     </div>
+  </div>
+
+  <div class="card" style="margin-top:-8px">
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:8px">
+      <label style="font-size:14px;color:#666">Monthly budget ₹</label>
+      <input type="number" id="budget-input" placeholder="e.g. 5000"
+        style="padding:6px 10px;border:1px solid #ddd;border-radius:6px;width:120px;font-size:14px"
+        oninput="saveBudget()" />
+    </div>
+    <div style="background:#f0f0f0;border-radius:20px;height:10px;overflow:hidden">
+      <div id="budget-bar" style="height:100%;width:0%;background:#4f46e5;border-radius:20px;transition:width .4s,background .4s"></div>
+    </div>
+    <div id="budget-label" style="font-size:12px;color:#888;margin-top:6px"></div>
   </div>
 
   <div class="card">
@@ -137,6 +150,27 @@
   document.getElementById("month-label").textContent =
     new Date().toLocaleString("default", { month: "long", year: "numeric" });
 
+  function saveBudget() {
+    const val = document.getElementById("budget-input").value;
+    localStorage.setItem("budget", val);
+    updateBudgetBar();
+  }
+
+  function updateBudgetBar() {
+    const budget = parseFloat(localStorage.getItem("budget")) || 0;
+    const spent = parseFloat(document.getElementById("total")
+      .textContent.replace("₹","")) || 0;
+    const pct = budget > 0 ? Math.min((spent / budget) * 100, 100) : 0;
+    const bar = document.getElementById("budget-bar");
+    bar.style.width = pct + "%";
+    bar.style.background = pct >= 90 ? "#ef4444" : "#4f46e5";
+    document.getElementById("budget-label").textContent =
+      budget > 0 ? `₹${spent.toFixed(2)} spent of ₹${budget.toFixed(2)} budget` : "Set a budget above";
+    const input = document.getElementById("budget-input");
+    if (!input.value && localStorage.getItem("budget"))
+      input.value = localStorage.getItem("budget");
+  }
+
   async function loadExpenses() {
     const res = await fetch("/expenses");
     const data = await res.json();
@@ -159,7 +193,10 @@
     });
     document.getElementById("total").textContent = `₹${total.toFixed(2)}`;
     document.getElementById("count").textContent = data.length;
+    updateBudgetBar();
   }
+
+  loadExpenses();
 
   async function addExpense() {
     const title    = document.getElementById("title").value.trim();
