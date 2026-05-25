@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Expense Tracker</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', sans-serif; background: #f0f2f5; color: #1a1a2e; }
+
+    header {
+      background: #4f46e5; color: white;
+      padding: 20px 40px;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    header h1 { font-size: 22px; font-weight: 600; }
+
+    .container { max-width: 860px; margin: 32px auto; padding: 0 20px; }
+
+    .summary {
+      background: white; border-radius: 12px;
+      padding: 24px 32px; margin-bottom: 24px;
+      display: flex; justify-content: space-between; align-items: center;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+    }
+    .summary h2 { font-size: 15px; color: #666; font-weight: 500; }
+    .summary .total { font-size: 32px; font-weight: 700; color: #4f46e5; }
+
+    .card {
+      background: white; border-radius: 12px;
+      padding: 28px 32px; margin-bottom: 24px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+    }
+    .card h3 { font-size: 16px; font-weight: 600; margin-bottom: 18px; color: #333; }
+
+    .form-grid {
+      display: grid; grid-template-columns: 1fr 1fr;
+      gap: 14px; margin-bottom: 16px;
+    }
+    .form-grid input, .form-grid select, .form-grid input[type="date"] {
+      padding: 10px 14px; border: 1px solid #ddd;
+      border-radius: 8px; font-size: 14px;
+      width: 100%; outline: none; transition: border .2s;
+    }
+    .form-grid input:focus, .form-grid select:focus { border-color: #4f46e5; }
+    .full { grid-column: span 2; }
+
+    button.add-btn {
+      background: #4f46e5; color: white; border: none;
+      padding: 11px 28px; border-radius: 8px;
+      font-size: 14px; font-weight: 500; cursor: pointer;
+      transition: background .2s;
+    }
+    button.add-btn:hover { background: #4338ca; }
+
+    table { width: 100%; border-collapse: collapse; }
+    thead th {
+      text-align: left; font-size: 12px; text-transform: uppercase;
+      color: #888; padding: 0 12px 12px; letter-spacing: .05em;
+    }
+    tbody tr { border-top: 1px solid #f0f0f0; }
+    tbody tr:hover { background: #fafafa; }
+    tbody td { padding: 13px 12px; font-size: 14px; }
+    .badge {
+      display: inline-block; padding: 3px 10px;
+      border-radius: 20px; font-size: 12px; font-weight: 500;
+    }
+    .badge.food     { background: #fef3c7; color: #92400e; }
+    .badge.travel   { background: #dbeafe; color: #1e40af; }
+    .badge.bills    { background: #fce7f3; color: #9d174d; }
+    .badge.shopping { background: #d1fae5; color: #065f46; }
+    .badge.other    { background: #f3f4f6; color: #374151; }
+
+    .del-btn {
+      background: none; border: none; color: #ccc;
+      cursor: pointer; font-size: 18px; transition: color .15s;
+    }
+    .del-btn:hover { color: #ef4444; }
+    .amount-cell { font-weight: 600; color: #111; }
+    .empty { text-align: center; color: #aaa; padding: 32px; font-size: 14px; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>💰 Expense Tracker</h1>
+  <span id="month-label" style="font-size:14px;opacity:.8"></span>
+</header>
+
+<div class="container">
+
+  <div class="summary">
+    <div>
+      <h2>Total Spent</h2>
+      <div class="total" id="total">₹0.00</div>
+    </div>
+    <div style="text-align:right">
+      <h2>Entries</h2>
+      <div class="total" id="count" style="font-size:28px">0</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Add Expense</h3>
+    <div class="form-grid">
+      <input type="text"   id="title"    placeholder="Title (e.g. Lunch)" />
+      <input type="number" id="amount"   placeholder="Amount (₹)" min="0" step="0.01"/>
+      <select id="category">
+        <option value="food">Food</option>
+        <option value="travel">Travel</option>
+        <option value="bills">Bills</option>
+        <option value="shopping">Shopping</option>
+        <option value="other">Other</option>
+      </select>
+      <input type="date" id="date" />
+    </div>
+    <button class="add-btn" onclick="addExpense()">+ Add Expense</button>
+  </div>
+
+  <div class="card">
+    <h3>All Expenses</h3>
+    <table>
+      <thead>
+        <tr>
+          <th>Title</th><th>Category</th><th>Date</th>
+          <th>Amount</th><th></th>
+        </tr>
+      </thead>
+      <tbody id="expense-list"></tbody>
+    </table>
+  </div>
+
+</div>
+
+<script>
+  document.getElementById("date").valueAsDate = new Date();
+  document.getElementById("month-label").textContent =
+    new Date().toLocaleString("default", { month: "long", year: "numeric" });
+
+  async function loadExpenses() {
+    const res = await fetch("/expenses");
+    const data = await res.json();
+    const tbody = document.getElementById("expense-list");
+    tbody.innerHTML = "";
+    let total = 0;
+    if (data.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="5" class="empty">No expenses yet. Add one above!</td></tr>`;
+    }
+    data.forEach(e => {
+      total += e.amount;
+      tbody.innerHTML += `
+        <tr>
+          <td>${e.title}</td>
+          <td><span class="badge ${e.category}">${e.category}</span></td>
+          <td>${e.date}</td>
+          <td class="amount-cell">₹${e.amount.toFixed(2)}</td>
+          <td><button class="del-btn" onclick="deleteExpense(${e.id})">×</button></td>
+        </tr>`;
+    });
+    document.getElementById("total").textContent = `₹${total.toFixed(2)}`;
+    document.getElementById("count").textContent = data.length;
+  }
+
+  async function addExpense() {
+    const title    = document.getElementById("title").value.trim();
+    const amount   = document.getElementById("amount").value;
+    const category = document.getElementById("category").value;
+    const date     = document.getElementById("date").value;
+    if (!title || !amount || !date) return alert("Please fill all fields.");
+    await fetch("/expenses", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title, amount, category, date })
+    });
+    document.getElementById("title").value = "";
+    document.getElementById("amount").value = "";
+    loadExpenses();
+  }
+
+  async function deleteExpense(id) {
+    await fetch(`/expenses/${id}`, { method: "DELETE" });
+    loadExpenses();
+  }
+
+  loadExpenses();
+</script>
+</body>
+</html>
