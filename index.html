@@ -119,6 +119,16 @@
 
   <div class="card">
     <h3>All Expenses</h3>
+    <div style="margin-bottom: 16px;">
+    <select id="category-filter" onchange="renderExpenses()">
+        <option value="all">All Categories</option>
+        <option value="food">Food</option>
+        <option value="travel">Travel</option>
+        <option value="bills">Bills</option>
+        <option value="shopping">Shopping</option>
+        <option value="other">Other</option>
+    </select>
+</div>
     <table>
       <thead>
         <tr>
@@ -133,20 +143,37 @@
 </div>
 
 <script>
+
+
+  let allExpenses = [];
+
   document.getElementById("date").valueAsDate = new Date();
   document.getElementById("month-label").textContent =
     new Date().toLocaleString("default", { month: "long", year: "numeric" });
 
   async function loadExpenses() {
     const res = await fetch("/expenses");
-    const data = await res.json();
+    allExpenses = await res.json();
+    renderExpenses();
+  }
+
+  function renderExpenses() {
+    const selectedCategory = document.getElementById("category-filter").value;
     const tbody = document.getElementById("expense-list");
+
+    const filteredExpenses =
+      selectedCategory === "all"
+        ? allExpenses
+        : allExpenses.filter(e => e.category === selectedCategory);
+
     tbody.innerHTML = "";
     let total = 0;
-    if (data.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="5" class="empty">No expenses yet. Add one above!</td></tr>`;
+
+    if (filteredExpenses.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="5" class="empty">No matching expenses found.</td></tr>`;
     }
-    data.forEach(e => {
+
+    filteredExpenses.forEach(e => {
       total += e.amount;
       tbody.innerHTML += `
         <tr>
@@ -157,8 +184,9 @@
           <td><button class="del-btn" onclick="deleteExpense(${e.id})">×</button></td>
         </tr>`;
     });
+
     document.getElementById("total").textContent = `₹${total.toFixed(2)}`;
-    document.getElementById("count").textContent = data.length;
+    document.getElementById("count").textContent = filteredExpenses.length;
   }
 
   async function addExpense() {
@@ -166,12 +194,15 @@
     const amount   = document.getElementById("amount").value;
     const category = document.getElementById("category").value;
     const date     = document.getElementById("date").value;
+
     if (!title || !amount || !date) return alert("Please fill all fields.");
+
     await fetch("/expenses", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ title, amount, category, date })
     });
+
     document.getElementById("title").value = "";
     document.getElementById("amount").value = "";
     loadExpenses();
